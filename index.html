@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c62828">
+<meta name="description" content="Scanner tes produits et gérer tes listes de courses.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Scanner</title>
+<style>
+:root{--red:#c62828;--red2:#ffebee;--ink:#202124;--muted:#6b7280;--line:#e7e7eb;--bg:#f6f7f9;--green:#16834a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--red);color:white;padding:calc(16px + env(safe-area-inset-top)) 18px 18px;position:sticky;top:0;z-index:5;box-shadow:0 2px 10px #0002}
+.top{display:flex;align-items:center;justify-content:space-between;max-width:760px;margin:auto}h1{font-size:23px;margin:0;font-weight:800;letter-spacing:.2px}.sub{opacity:.85;font-size:12px;margin-top:3px}
+main{max-width:760px;margin:auto;padding:16px 16px calc(92px + env(safe-area-inset-bottom))}
+h2{font-size:19px;margin:4px 0 12px}.muted{color:var(--muted);font-size:13px}.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #00000008}
+.primary,.secondary,.danger{border:0;border-radius:13px;padding:13px 16px;font-weight:700;font-size:15px;cursor:pointer}.primary{background:var(--red);color:white}.secondary{background:#f1f2f4;color:var(--ink)}.danger{background:var(--red2);color:var(--red)}button:disabled{opacity:.45}
+.wide{width:100%}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions>*{flex:1}
+input,select{width:100%;border:1px solid #d5d7dc;border-radius:12px;padding:13px;font:inherit;background:white;color:var(--ink);min-width:0}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 6px}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:6}
+.tabs button{background:none;border:0;color:#6b7280;flex:1;max-width:220px;padding:7px 4px;font-weight:650;font-size:12px}.tabs button.active{color:var(--red)}.tabs span{display:block;font-size:21px;margin-bottom:2px}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.item-main{flex:1;min-width:0}.item-name{font-weight:700}.code{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.pill{font-size:11px;padding:5px 9px;border-radius:20px;background:#eee;color:#555;font-weight:700}.pill.red{background:var(--red2);color:var(--red)}.pill.green{background:#e8f5ed;color:var(--green)}
+.check{accent-color:var(--red);width:20px;height:20px}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}.empty b{display:block;color:var(--ink);margin-bottom:5px}
+#cameraBox{display:none;margin-top:12px}video{width:100%;border-radius:14px;background:#111;max-height:48vh;object-fit:cover}.hint{background:#fff8e1;border-radius:12px;padding:11px;font-size:13px;color:#765a00;margin-top:10px}
+dialog{border:0;border-radius:20px;width:min(92vw,440px);padding:20px;box-shadow:0 15px 50px #0004}dialog::backdrop{background:#0007}dialog h3{margin:0 0 8px}dialog .actions{margin-top:16px}
+.smallbtn{border:0;background:none;color:var(--red);font-weight:700;padding:8px}
+.listcard{border:1px solid var(--line);border-radius:15px;background:#fff;padding:14px;margin:10px 0}.listcard.selected{border:2px solid var(--red)}
+.progress{height:7px;background:#eee;border-radius:9px;overflow:hidden;margin-top:8px}.progress>i{display:block;height:100%;background:var(--green)}
+footer{text-align:center;color:#9aa0a6;font-size:11px;margin:20px 0}
+</style>
+</head>
+<body>
+<header><div class="top"><div><h1>🛒 Scanner</h1><div class="sub">Tes produits et tes courses, au même endroit</div></div><div id="countBadge" class="pill" style="background:#ffffff25;color:white">0 produit</div></div></header>
+<main id="app"></main>
+<nav class="tabs">
+<button data-tab="home" class="active"><span>⌂</span>Accueil</button>
+<button data-tab="scan"><span>▦</span>Scanner</button>
+<button data-tab="lists"><span>☷</span>Listes</button>
+<button data-tab="products"><span>▤</span>Produits</button>
+</nav>
+<dialog id="unknownDialog">
+<h3>Nouveau produit</h3><p class="muted">Ce code-barres n'est pas encore enregistré. Donne un nom au produit.</p>
+<label for="newProductName">Nom du produit</label><input id="newProductName" placeholder="Ex. Lait demi-écrémé">
+<div class="muted" id="unknownCode" style="margin-top:8px"></div>
+<div class="actions"><button class="secondary" id="cancelUnknown">Annuler</button><button class="primary" id="saveUnknown">Enregistrer</button></div>
+</dialog>
+<dialog id="newListDialog">
+<h3>Créer une liste</h3><label for="listName">Nom de la liste</label><input id="listName" placeholder="Ex. Courses de la semaine">
+<div class="actions"><button class="secondary" id="cancelList">Annuler</button><button class="primary" id="saveList">Créer</button></div>
+</dialog>
+<dialog id="addProductDialog">
+<h3>Ajouter à la liste</h3><div id="addProductChoices"></div>
+<div class="actions"><button class="secondary wide" id="closeAdd">Fermer</button></div>
+</dialog>
+<script>
+const $=s=>document.querySelector(s);
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let products=read('scanner-products',[]);
+let lists=read('scanner-lists',[]);
+let activeList=localStorage.getItem('scanner-active')|| (lists[0]?.id||'');
+let tab='home', stream=null, detector=null, scanLoop=false, pendingCode='';
+const save=()=>{localStorage.setItem('scanner-products',JSON.stringify(products));localStorage.setItem('scanner-lists',JSON.stringify(lists));localStorage.setItem('scanner-active',activeList);$('#countBadge').textContent=products.length+' produit'+(products.length>1?'s':'')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function product(code){return products.find(p=>p.code===code)}
+function current(){return lists.find(l=>l.id===activeList)}
+function setTab(t){stopCamera();tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));render()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function render(){
+ save();const app=$('#app');
+ if(tab==='home'){
+  const l=current(), bought=l?Object.values(l.items).filter(Boolean).length:0,total=l?Object.keys(l.items).length:0;
+  app.innerHTML=`<section class="panel"><h2>Bonjour !</h2><p class="muted">Scanne un produit pour l'enregistrer ou le retrouver dans ta liste de courses.</p><div class="actions"><button class="primary wide" id="goScan">▦ Scanner un produit</button><button class="secondary wide" id="goLists">＋ Mes listes</button></div></section>
+  <section class="panel"><h2>Ma liste active</h2>${l?`<b>${esc(l.name)}</b><div class="muted">${bought} trouvé(s) sur ${total}</div><div class="progress"><i style="width:${total?bought/total*100:0}%"></i></div><div style="margin-top:10px">${listRows(l)}</div><button class="secondary wide" id="openLists">Voir mes listes</button>`:`<div class="empty"><b>Aucune liste pour le moment</b>Crée une liste avec le bouton +.</div><button class="primary wide" id="createFirst">＋ Créer une liste</button>`}</section>
+  <section class="panel"><h2>Mes produits</h2><p class="muted">${products.length} produit(s) enregistrés</p>${products.slice(-4).reverse().map(p=>`<div class="item"><div class="item-main"><div class="item-name">${esc(p.name)}</div><div class="code">${esc(p.code)}</div></div></div>`).join('')||'<div class="empty">Tes produits scannés apparaîtront ici.</div>'}</section>`;
+  $('#goScan').onclick=()=>setTab('scan');$('#goLists').onclick=()=>setTab('lists');$('#openLists')?.addEventListener('click',()=>setTab('lists'));$('#createFirst')?.addEventListener('click',openNewList);
+ } else if(tab==='scan'){
+  app.innerHTML=`<section class="panel"><h2>Scanner un code-barres</h2><p class="muted">Autorise la caméra, puis place le code-barres dans le cadre. Si le scan ne fonctionne pas, saisis le code manuellement.</p><button class="primary wide" id="startCamera">📷 Activer la caméra</button><div id="cameraBox"><video id="video" playsinline muted></video><p class="muted">Garde le code-barres bien visible et immobile.</p><button class="secondary wide" id="stopCamera">Arrêter la caméra</button></div><div class="hint" id="cameraHint">La caméra nécessite une page sécurisée HTTPS et une autorisation du navigateur.</div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><label for="manualCode">Saisir le code manuellement</label><input id="manualCode" inputmode="numeric" autocomplete="off" placeholder="Ex. 3017620422003"><button class="secondary wide" style="margin-top:9px" id="submitCode">Valider le code</button></section>`;
+  $('#startCamera').onclick=startCamera;$('#stopCamera').onclick=stopCamera;$('#submitCode').onclick=()=>{const v=$('#manualCode').value.trim();if(v)handleCode(v)};
+ } else if(tab==='lists'){
+  app.innerHTML=`<div class="actions" style="margin:5px 0 14px"><h2 style="flex:1">Mes listes</h2><button class="primary" id="newList">＋ Nouvelle liste</button></div>${lists.map(l=>{let n=Object.keys(l.items).length,b=Object.values(l.items).filter(Boolean).length;return `<section class="listcard ${l.id===activeList?'selected':''}"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1"><b>${esc(l.name)}</b><div class="muted">${b}/${n} produit(s) trouvé(s)</div></div><button class="smallbtn" data-select="${l.id}">${l.id===activeList?'Active':'Utiliser'}</button></div><div class="progress"><i style="width:${n?b/n*100:0}%"></i></div>${listRows(l)}<button class="secondary wide" style="margin-top:8px" data-add="${l.id}">＋ Ajouter des produits</button></section>`}).join('')||'<div class="panel empty"><b>Pas encore de liste</b>Crée ta première liste de courses.</div>'}`;
+  $('#newList').onclick=openNewList;document.querySelectorAll('[data-select]').forEach(b=>b.onclick=()=>{activeList=b.dataset.select;save();render()});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openAddProducts(b.dataset.add));document.querySelectorAll('[data-toggle]').forEach(b=>b.onchange=()=>toggleItem(b.dataset.list,b.dataset.code,b.checked));
+ } else {
+  app.innerHTML=`<section class="panel"><div class="actions"><h2 style="flex:1">Tous mes produits</h2><button class="primary" id="productScan">▦ Scanner</button></div><input id="searchProducts" placeholder="Rechercher un produit..."><div id="productRows">${productRows(products)}</div></section>`;
+  $('#productScan').onclick=()=>setTab('scan');$('#searchProducts').oninput=e=>$('#productRows').innerHTML=productRows(products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(e.target.value.toLowerCase())));
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('Supprimer ce produit ?')){products=products.filter(p=>p.code!==b.dataset.delete);lists.forEach(l=>delete l.items[b.dataset.delete]);save();render()}});
+ }
+}
+function listRows(l){const entries=Object.entries(l.items);if(!entries.length)return '<p class="muted">Aucun produit dans cette liste.</p>';return entries.map(([code,found])=>{let p=product(code);return `<div class="item" style="${found?'background:#fff3f3;margin:0 -8px;padding:10px 8px;border-radius:10px':''}"><input class="check" type="checkbox" data-toggle data-list="${l.id}" data-code="${esc(code)}" ${found?'checked':''}><div class="item-main"><div class="item-name" style="${found?'color:#c62828':''}">${esc(p?.name||'Produit inconnu')}</div><div class="code">${esc(code)}</div></div><span class="pill ${found?'red':''}">${found?'Trouvé':'À acheter'}</span></div>`}).join('')}
+function productRows(arr){return arr.map(p=>`<div class="item"><div class="item-main"><div class="item-name">${esc(p.name)}</div><div class="code">${esc(p.code)}</div></div><button class="smallbtn" data-delete="${esc(p.code)}">Supprimer</button></div>`).join('')||'<div class="empty">Aucun produit enregistré.</div>'}
+function toggleItem(listId,code,val){let l=lists.find(x=>x.id===listId);if(l){l.items[code]=val;save();render()}}
+function handleCode(code){stopCamera();let p=product(code);if(!p){pendingCode=code;$('#unknownCode').textContent='Code-barres : '+code;$('#newProductName').value='';$('#unknownDialog').showModal();return}
+ let l=current();if(l&&Object.prototype.hasOwnProperty.call(l.items,code)){l.items[code]=true;save();alert(p.name+' : produit trouvé dans « '+l.name+' » !');}
+ else alert(p.name+' est enregistré dans tes produits.' );
+ setTab('home');
+}
+$('#cancelUnknown').onclick=()=>$('#unknownDialog').close();
+$('#saveUnknown').onclick=()=>{let name=$('#newProductName').value.trim();if(!name){alert('Entre un nom de produit.');return}if(product(pendingCode)){alert('Ce code existe déjà.');return}products.push({code:pendingCode,name});save();$('#unknownDialog').close();let l=current();if(l&&confirm('Ajouter '+name+' à la liste active ?')){l.items[pendingCode]=false;save()}setTab('home')};
+function openNewList(){$('#listName').value='';$('#newListDialog').showModal()}
+$('#cancelList').onclick=()=>$('#newListDialog').close();
+$('#saveList').onclick=()=>{let name=$('#listName').value.trim();if(!name){alert('Donne un nom à la liste.');return}let l={id:String(Date.now()),name,items:{}};lists.push(l);activeList=l.id;save();$('#newListDialog').close();setTab('lists')};
+function openAddProducts(id){let l=lists.find(x=>x.id===id);if(!l)return;let box=$('#addProductChoices');box.innerHTML=products.map(p=>`<label style="display:flex;align-items:center;gap:9px"><input type="checkbox" class="check" data-choice="${esc(p.code)}" ${Object.hasOwn(l.items,p.code)?'checked':''}><span>${esc(p.name)}</span></label>`).join('')||'<p class="muted">Enregistre d’abord des produits avec le scanner.</p>';$('#addProductDialog').showModal();$('#closeAdd').onclick=()=>{document.querySelectorAll('[data-choice]').forEach(c=>{if(c.checked)l.items[c.dataset.choice]=false;else delete l.items[c.dataset.choice]});save();$('#addProductDialog').close();render()}}
+async function startCamera(){
+ if(!('BarcodeDetector'in window)){ $('#cameraHint').textContent='Le scan automatique par caméra n’est pas pris en charge par ce navigateur. Utilise la saisie manuelle ci-dessous ou ouvre Scanner dans Chrome à jour.';return}
+ try{
+  detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code']});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  $('#cameraBox').style.display='block';$('#startCamera').style.display='none';
+  const video=$('#video');video.srcObject=stream;await video.play();scanLoop=true;$('#cameraHint').textContent='Caméra activée. Place le code-barres devant l’objectif.';
+  const tick=async()=>{if(!scanLoop)return;try{const codes=await detector.detect(video);if(codes.length&&codes[0].rawValue){handleCode(codes[0].rawValue);return}}catch(e){}requestAnimationFrame(tick)};requestAnimationFrame(tick);
+ }catch(e){$('#cameraHint').textContent='Impossible d’ouvrir la caméra. Vérifie l’autorisation caméra du navigateur, puis réessaie.'}
+}
+function stopCamera(){scanLoop=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}const v=$('#video');if(v)v.srcObject=null}
+if('serviceWorker'in navigator && location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+render();
+</script>
+</body></html>
